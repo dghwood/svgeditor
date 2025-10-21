@@ -8,67 +8,147 @@
 <body>
   <div id="canvas" style="width: 400px; height: 400px; background: blue;"></div>
   <script type="text/javascript">
-      
-      class SVGPath {
-        constructor(doc) {
-          var element = doc.createElementNS('http://www.w3.org/2000/svg', 'path'); 
-          element.setAttribute('stroke', 'black'); 
-          element.setAttribute('fill', 'black');  
-          this.element = element; 
-          this.path = []; 
-          this.transform = []; 
+      class SVGCoord {
+        constructor(x, y) {
+          this.x = x; 
+          this.y = y;
+        }
+      }
+    
+      class SVGBoundingBox {
+        constructor() {
+          
+        }
 
-          this.boundingBox = {
-            top: 0, 
-            left: 0, 
-            width: 0, 
-            height: 0
-          };
-          this.x = 0;
-          this.y = 0;
+        topLeft = new SVGCoord(0,0);
+        bottomRight = new SVGCoord(0,0);
+
+        update(x, y) {
+          console.log(x, y);
+          if (this.topLeft.y > y) {
+            this.topLeft.y = y;
+          }
+          if (this.topLeft.x > x) {
+            this.topLeft.x = x;
+          }
+          
+          if (y > this.bottomRight.y) {
+            this.bottomRight.y = y;
+          }
+          if (x > this.bottomRight.x) {
+            this.bottomRight.x = x;
+          }
+          console.log('boundingBox', 
+                      this.topLeft.x, this.topLeft.y, 
+                      this.bottomRight.x, this.bottomRight.y);
+        }
+
+        width() {
+          return this.bottomRight.x - this.topLeft.x;
+        }
+
+        height() {
+          return this.bottomRight.y - this.topLeft.y;
+        }
+
+        center() {
+          return new SVGCoord(this.width()/2, this.height()/2);
         }
         
-        updateBoundingBox(x,y) {
-          this.x += x;
-          this.y += y; 
-          if (this.x > this.boundingBox.width) {
-            this.boundingBox.width = this.x;
-          }
-          if (this.boundingBox.left > this.x) {
-            this.boundingBox.left = this.x;
-          }
-          
-         if (this.y > this.boundingBox.height) {
-            this.boundingBox.height = this.y;
-          }
-          if (this.boundingBox.top > this.y) {
-            this.boundingBox.top = this.y;
-          }
-          
+      }
+      class SVGElement {
+        constructor(doc, tag) {
+          var element = this.#createElement(doc, tag);
+          element.setAttribute('stroke', 'black'); 
+          element.setAttribute('fill', 'transparent');  
+          this.element = element;
+          this.boundingBox = new SVGBoundingBox();
+        }
+
+        // boundingBox = new SVGBoundingBox();
+        x = 0;
+        y = 0;
+        
+        transform = [];
+        
+        #createElement(doc, tag) {
+          return doc.createElementNS('http://www.w3.org/2000/svg', tag);
+        }
+        // getBoundingBoxRect() {
+        //   var element = this.#createElement('rect'); 
+        //   element.setAttribute('width', this.boundingBox.width()); 
+        //   element.setAttribute('height', this.boundingBox.height()); 
+        //   element.setAttribute('x', this.left); 
+        //   element.setAttribute('y', this.top);
+        //   return element;
+        // }
+        updateBoundingBox(dx,dy) {
+          this.x += dx;
+          this.y += dy;
+          this.boundingBox.update(this.x, this.y);
         }
         setTransform() {
           console.log(this.transform); 
           this.element.setAttribute('transform', this.transform.join(' '));
         }
+        // translateCenter(dx, dy) {
+        //   var bb = this.boundingBox;
+        //   var x =(bb.width)/2;
+        //   var y =(bb.height)/2;
+        //   return this.translate(dx - x/2, dy - y/2);
+        // }
         translate(dx, dy) {
-          var x =(bb.width)/2;
-          var y =(bb.height)/2;
           this.transform.push(`translate(${dx}, ${dy})`);
           this.setTransform();
           return this; 
         }
         rotate(degrees) {
-          console.log(this.boundingBox);
-          var bb = this.boundingBox;
-          var x =(bb.width)/2;
-          var y =(bb.height)/2 - 3;
-          this.transform.push(`rotate(${degrees}, ${x}, ${y})`);
+          
+          var center = this.boundingBox.center();
+          console.log('center', center);
+          this.transform.push(`rotate(${degrees}, ${center.x}, ${center.y})`);
           this.setTransform();
           return this; 
         }
+      }
+    
+      class SVGRect extends SVGElement {
+        constructor(doc) {
+          super(doc, 'rect');
+        }
+        attr = {
+          x: 0, 
+          y: 0, 
+          width: 0, 
+          height: 0
+        }
+
+        update() {
+          var element = this.element; 
+          element.setAttribute('x', this.attr.x);
+          element.setAttribute('y', this.attr.y);
+          element.setAttribute('width', this.attr.width);
+          element.setAttribute('height', this.attr.height);
+        }
+        fromBoundingBox(boundingBox) {
+          this.attr.x = boundingBox.topLeft.x; 
+          this.attr.y = boundingBox.topLeft.y;
+          this.attr.width = boundingBox.width(); 
+          this.attr.height = boundingBox.height(); 
+          this.update();
+          return this;
+        }
+      }
+    
+      class SVGPath extends SVGElement{
+        path = []; 
+        
+        constructor(doc) {
+          super(doc, 'path');
+        }
         
         setPath() {
-          console.log(this.path);
+          // console.log(this.path);
           this.element.setAttribute('d', this.path.join(' '));
           return this; 
         }
@@ -181,20 +261,27 @@
           this.svg.appendChild(path.element);
           return path; 
         }
+
+        newRect() {
+          var rect = new SVGRect(this.doc); 
+          this.svg.appendChild(rect.element);
+          return rect; 
+        }
       }
     
       var svgEditor = new SVGEditor(document); 
-      svgEditor.newPath()
-        .Move(1,1)
-        .vline(56)
-        .vsigmoid(16, 32)
-        .vline(32)
-        .rhend(16, 8)
-        .vline(-120)
-        .rhend(-32, 16)
-        .translate(64, 32);
 
-      svgEditor.newPath()
+      // svgEditor.newPath()
+      //   .Move(1,1)
+      //   .vline(56)
+      //   .vsigmoid(16, 32)
+      //   .vline(32)
+      //   .rhend(16, 8)
+      //   .vline(-120)
+      //   .rhend(-32, 16)
+      //   .translate(64, 32);
+
+      var p = svgEditor.newPath()
         .Move(1,1)
         .vline(56)
         .vsigmoid(16, 32)
@@ -202,8 +289,15 @@
         .rhend(16, 8)
         .vline(-120)
         .rhend(-32, 16)
-        .translate(0,32)
-        .rotate(180)
+        .rotate(-180)
+        .translate(-50, -50);
+        
+
+      var r = svgEditor.newRect()
+        .fromBoundingBox(p.boundingBox)
+        .translate(50, 50);
+        
+        
         
         
         
