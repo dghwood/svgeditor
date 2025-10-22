@@ -13,6 +13,12 @@
           this.x = x; 
           this.y = y;
         }
+        
+        add(coord) {
+          this.x += coord.x;
+          this.y += coord.y;
+          return this;
+        }
       }
     
       class SVGBoundingBox {
@@ -53,6 +59,11 @@
 
         center() {
           return new SVGCoord(this.width()/2, this.height()/2);
+        }
+        
+        ccenter() {
+          return this.center()
+          .add(this.topLeft);
         }
         
       }
@@ -103,8 +114,9 @@
           return this; 
         }
         rotate(degrees) {
-          
-          var center = this.boundingBox.center();
+          // this assumes 0,0 cord
+          // if a translate happens
+          var center = this.boundingBox.ccenter();
           console.log('center', center);
           this.transform.push(`rotate(${degrees}, ${center.x}, ${center.y})`);
           this.setTransform();
@@ -295,7 +307,7 @@
 
       var r = svgEditor.newRect()
         .fromBoundingBox(p.boundingBox)
-        .translate(50, 50);
+        //.translate(50, 50);
         
         
         
